@@ -58,7 +58,8 @@ class MarkdownConverter:
     ]
 
     def __init__(self, markdown_file, output_file, include_images=True, max_workers=5,
-                 add_page_numbers=True, add_page_border=True, add_watermark=True, add_logo=False):
+                 add_page_numbers=True, add_page_border=True, add_watermark=True, add_logo=False,
+                 add_helix=False, helix_title='', helix_course=''):
         """Initialize converter with input/output paths"""
         self.markdown_file = markdown_file
         self.output_file = output_file
@@ -67,6 +68,10 @@ class MarkdownConverter:
         self.add_page_border = add_page_border
         self.add_watermark = add_watermark
         self.add_logo = add_logo
+        # Helix by XtremeLabs branding: cover page + header lockup (additive only)
+        self.add_helix = add_helix
+        self.helix_title = helix_title    # original file name, used if the md has no title
+        self.helix_course = helix_course  # optional; auto-detected from the md when empty
         self.doc = Document()
         self.image_cache = {}
         self.max_workers = max_workers  # Thread pool size for concurrent image fetching
@@ -85,8 +90,12 @@ class MarkdownConverter:
     def convert(self):
         """Main conversion method"""
         try:
-            with open(self.markdown_file, 'r', encoding='utf-8') as f:
+            # read-only; 'utf-8-sig' skips an invisible BOM at the start of the file so a
+            # first line like '## Lab 8.2.2: ...' is still seen as a heading
+            with open(self.markdown_file, 'r', encoding='utf-8-sig') as f:
                 content = f.read()
+            with open(self.markdown_file, 'rb') as f:   # read-only check for website-doubled line breaks
+                self._doubled_newlines = b'\r\r\n' in f.read()
 
             # Preprocessing: Remove HTML comments (single-line and multi-line)
             content = re.sub(r'<!--.*?-->', '', content, flags=re.DOTALL)
@@ -173,44 +182,44 @@ class MarkdownConverter:
                 # Handle callouts
                 if '**Note:**' in trimmed:
                     text = trimmed.replace('**Note:**', '').strip()
-                    self.add_callout('note', text)
-                    i += 1
+                    extra, i = self._callout_continuation(lines, i)
+                    self.add_callout('note', text, extra)
                     continue
 
                 if '**Tip:**' in trimmed:
                     text = trimmed.replace('**Tip:**', '').strip()
-                    self.add_callout('tip', text)
-                    i += 1
+                    extra, i = self._callout_continuation(lines, i)
+                    self.add_callout('tip', text, extra)
                     continue
 
                 if '**Important:**' in trimmed:
                     text = trimmed.replace('**Important:**', '').strip()
-                    self.add_callout('important', text)
-                    i += 1
+                    extra, i = self._callout_continuation(lines, i)
+                    self.add_callout('important', text, extra)
                     continue
 
                 if '**Caution:**' in trimmed:
                     text = trimmed.replace('**Caution:**', '').strip()
-                    self.add_callout('caution', text)
-                    i += 1
+                    extra, i = self._callout_continuation(lines, i)
+                    self.add_callout('caution', text, extra)
                     continue
 
                 if '**Congratulations:**' in trimmed:
                     text = trimmed.replace('**Congratulations:**', '').strip()
-                    self.add_callout('congratulations', text)
-                    i += 1
+                    extra, i = self._callout_continuation(lines, i)
+                    self.add_callout('congratulations', text, extra)
                     continue
 
                 if '**Question:**' in trimmed:
                     text = trimmed.replace('**Question:**', '').strip()
-                    self.add_callout('question', text)
-                    i += 1
+                    extra, i = self._callout_continuation(lines, i)
+                    self.add_callout('question', text, extra)
                     continue
 
                 if '**Answer:**' in trimmed:
                     text = trimmed.replace('**Answer:**', '').strip()
-                    self.add_callout('answer', text)
-                    i += 1
+                    extra, i = self._callout_continuation(lines, i)
+                    self.add_callout('answer', text, extra)
                     continue
 
                 # Skip empty numbered lines
@@ -266,8 +275,25 @@ class MarkdownConverter:
             if self.add_logo:
                 self._add_logo_to_footer()
 
+            helix_info = None
+            if self.add_helix:
+                # Helix header/footer on the lab pages (sized to fit the existing
+                # header/footer space, so the body does not move)
+                from helix_brand import apply_helix_header_footer, lab_info_from_markdown
+                helix_info = lab_info_from_markdown(content, self.helix_title or os.path.basename(self.markdown_file),
+                                                    self.helix_course)
+                apply_helix_header_footer(self.doc, helix_info)
+
             # Save document
             self.doc.save(self.output_file)
+
+            if self.add_helix:
+                # Helix feature page goes in front of the finished document, as its
+                # own section, so nothing in the converted body is restyled.
+                from helix_brand import insert_helix_cover
+                branded = insert_helix_cover(Document(self.output_file), helix_info)
+                branded.save(self.output_file)
+
             logger.info(f"✓ Document saved: {self.output_file}")
             return True
 
@@ -353,8 +379,41 @@ class MarkdownConverter:
         pBdr.append(left)
         pPr.append(pBdr)
 
-    def add_callout(self, callout_type, text):
-        """Add callout box with specific styling and formatted text"""
+    _CALLOUT_LABEL_RE = re.compile(r'\*\*(Note|Tip|Important|Caution|Congratulations|Question|Answer):\*\*')
+    _BR_AT_END_RE = re.compile(r'</?br\s*/?>\s*$', re.IGNORECASE)
+
+    def _callout_continuation(self, lines, i):
+        """A callout line that ends with <br> continues on the next line(s), e.g.
+            **Important:** ... complete the following steps:<br>
+            **i)** Close the error dialog ...<br>
+            **ii)** Right-click the Start button ...
+        Returns (extra_lines, next_index). The callout ends at the first line
+        without a trailing <br>, or before a blank line, a step ('1. 11.'), a
+        heading, code block, table, image, bullet or another callout. A callout
+        line without a trailing <br> gets no extra lines (unchanged behaviour)."""
+        extra = []
+        j = i
+        while j + 1 < len(lines) and self._BR_AT_END_RE.search(lines[j].strip()):
+            # Files sent by the website arrive with doubled line breaks (\r\r\n), so
+            # every line is followed by one artificial empty line; skip exactly that
+            # one. A real blank line shows up as three empty lines and still ends the callout.
+            if (getattr(self, '_doubled_newlines', False) and j + 2 < len(lines)
+                    and not lines[j + 1].strip() and lines[j + 2].strip()):
+                j += 1
+            nxt = lines[j + 1].strip()
+            if (not nxt or nxt.startswith(('#', '```', '<table', '![', '<img', '> ', '- '))
+                    or re.match(r'^\d+\.\s', nxt) or self._CALLOUT_LABEL_RE.search(nxt)):
+                break
+            j += 1
+            text = re.sub(r'</?br\s*/?>', '', nxt, flags=re.IGNORECASE).strip()
+            if text:
+                extra.append(text)
+        return extra, j + 1
+
+    def add_callout(self, callout_type, text, extra_lines=None):
+        """Add callout box with specific styling and formatted text.
+        extra_lines: continuation lines of the same callout (see _callout_continuation),
+        each added on a new line inside the same box."""
         callout_config = {
             'note': {'color': RGBColor(37, 99, 235), 'bg': 'eff6ff', 'label': 'Note'},  # Blue
             'tip': {'color': RGBColor(22, 163, 74), 'bg': 'f0fdf4', 'label': 'Tip'},  # Green
@@ -378,6 +437,11 @@ class MarkdownConverter:
         # Convert HTML tags to markdown and add formatted text
         text = self._convert_html_to_markdown(text)
         self._add_formatted_runs(para, text)
+
+        # Continuation lines stay inside the same callout box, each on its own line
+        for line in extra_lines or []:
+            para.add_run().add_break()
+            self._add_formatted_runs(para, self._convert_html_to_markdown(line))
 
         # Set background color
         shading_elm = OxmlElement('w:shd')
@@ -849,8 +913,12 @@ class MarkdownConverter:
     def to_html(self):
         """Generate HTML preview that matches conversion output"""
         try:
-            with open(self.markdown_file, 'r', encoding='utf-8') as f:
+            # read-only; 'utf-8-sig' skips an invisible BOM at the start of the file so a
+            # first line like '## Lab 8.2.2: ...' is still seen as a heading
+            with open(self.markdown_file, 'r', encoding='utf-8-sig') as f:
                 content = f.read()
+            with open(self.markdown_file, 'rb') as f:   # read-only check for website-doubled line breaks
+                self._doubled_newlines = b'\r\r\n' in f.read()
 
             # Preprocessing: Remove HTML comments (single-line and multi-line)
             content = re.sub(r'<!--.*?-->', '', content, flags=re.DOTALL)
@@ -943,10 +1011,12 @@ class MarkdownConverter:
                         raw_text = trimmed[len(prefix):].strip()
                         # Apply inline formatting (bold, italic, code) before adding to HTML
                         text = self._format_inline_html(raw_text)
+                        # lines continued with a trailing <br> stay in the same callout box
+                        extra, i = self._callout_continuation(lines, i)
+                        text += ''.join('<br>' + self._format_inline_html(l) for l in extra)
                         label = prefix.replace('**', '').replace(':', '')
                         html += f'<div style="background: {bg_color}; border-left: 4px solid {border_color}; padding: 8px 12px; margin: 6pt 0; border-radius: 4px;"><span style="color: {border_color}; font-weight: bold;">{label}:</span> <span style="color: {text_color};">{text}</span></div>'
                         found_callout = True
-                        i += 1
                         break
 
                 if found_callout:
@@ -1242,3 +1312,4 @@ if __name__ == '__main__':
     converter = MarkdownConverter(sys.argv[1], sys.argv[2])
     success = converter.convert()
     sys.exit(0 if success else 1)
+

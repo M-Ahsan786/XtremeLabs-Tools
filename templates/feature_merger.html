@@ -309,6 +309,68 @@
             </div>
         </main>
 
+        <!-- Helix Feature Page (separate feature: builds the page from each lab) -->
+        <main class="glass-card rounded-2xl p-8 mt-8 animate-slide-up" style="animation-delay: 0.2s">
+            <h2 class="text-3xl font-bold mb-2"><span class="gradient-text">Helix Feature Page</span></h2>
+            <p class="text-blue-200 text-sm mb-6">Upload lab Word documents. A Helix by XtremeLabs feature page is
+                built for each lab (course, lab number, title, summary, exercises, VM, objective, lab time) and
+                placed at the front. Details are read from the Word file itself, or from its .md file if you add
+                one with the same name. Anything a lab does not state is left off.</p>
+
+            <div class="grid md:grid-cols-2 gap-8">
+                <div class="flex flex-col h-full rounded-xl p-5 border border-blue-400/30 bg-blue-500/5 backdrop-blur-sm">
+                    <h3 class="text-xl font-semibold text-white mb-3">1) Lab Word Documents</h3>
+                    <p class="text-blue-300 text-sm mb-4">One or more .docx files to add the Helix page to.</p>
+                    <div class="upload-zone p-6 text-center flex flex-col items-center justify-center cursor-pointer rounded-lg mb-4"
+                        id="helixDocsZone">
+                        <div class="text-5xl mb-2">🧬</div>
+                        <p class="text-blue-200 font-medium">Click to select Word Files</p>
+                        <p class="text-blue-400 text-xs mt-1">Multiple .docx files supported</p>
+                        <input type="file" id="helixDocsInput" accept=".docx" multiple class="hidden" />
+                    </div>
+                    <div id="helixDocsInfo" class="hidden">
+                        <p class="text-blue-300 text-xs font-semibold mb-1">Word Files: <span id="helixDocsCount"
+                                class="text-cyan-400"></span></p>
+                        <div id="helixDocsList" class="space-y-1 max-h-32 overflow-y-auto"></div>
+                    </div>
+                </div>
+
+                <div class="flex flex-col h-full rounded-xl p-5 border border-blue-400/30 bg-blue-500/5 backdrop-blur-sm">
+                    <h3 class="text-xl font-semibold text-white mb-3">2) Lab .md Files <span
+                            class="text-blue-400 text-sm font-normal">(optional)</span></h3>
+                    <p class="text-blue-300 text-sm mb-4">Matched to the Word files by name. Without one, the Word
+                        file is read instead.</p>
+                    <div class="upload-zone p-6 text-center flex flex-col items-center justify-center cursor-pointer rounded-lg mb-4"
+                        id="helixMdZone">
+                        <div class="text-5xl mb-2">📝</div>
+                        <p class="text-blue-200 font-medium">Click to select .md Files</p>
+                        <p class="text-blue-400 text-xs mt-1">.md / .markdown</p>
+                        <input type="file" id="helixMdInput" accept=".md,.markdown,.txt" multiple class="hidden" />
+                    </div>
+                    <div id="helixMdInfo" class="hidden">
+                        <p class="text-blue-300 text-xs font-semibold mb-1">.md Files: <span id="helixMdCount"
+                                class="text-cyan-400"></span></p>
+                        <div id="helixMdList" class="space-y-1 max-h-32 overflow-y-auto"></div>
+                    </div>
+                    <label class="block text-blue-200 text-sm mt-2 mb-1" for="helixCourse">Course name
+                        <span class="text-blue-400">(optional, detected from the lab when empty)</span></label>
+                    <input type="text" id="helixCourse" placeholder="e.g. CompTIA Server+"
+                        class="w-full rounded-lg px-3 py-2 bg-slate-900/60 border border-blue-400/30 text-white placeholder-blue-400/50 focus:outline-none focus:border-blue-400" />
+                </div>
+            </div>
+
+            <div class="mt-8 flex gap-4">
+                <button id="helixBtn"
+                    class="button-primary flex-1 text-white font-semibold py-3 px-6 rounded-lg disabled:opacity-50 disabled:cursor-not-allowed">
+                    <span id="helixStatus">Add Helix Page & Download ZIP</span>
+                </button>
+                <button id="helixResetBtn"
+                    class="px-6 py-3 rounded-lg border border-red-400/50 text-red-300 hover:bg-red-500/10 hover:border-red-400 transition font-semibold">
+                    Reset
+                </button>
+            </div>
+        </main>
+
         <!-- Footer -->
         <footer class="relative z-10 mt-10 border-t border-blue-500/20 py-6">
             <div class="w-full max-w-6xl mx-auto px-4">
@@ -514,6 +576,76 @@
                 mergeFeatureBtn.disabled = false;
             }
         });
+    </script>
+    <script>
+        (function () {
+            const docsZone = document.getElementById('helixDocsZone');
+            const docsInput = document.getElementById('helixDocsInput');
+            const mdZone = document.getElementById('helixMdZone');
+            const mdInput = document.getElementById('helixMdInput');
+            const courseInput = document.getElementById('helixCourse');
+            const btn = document.getElementById('helixBtn');
+            const status = document.getElementById('helixStatus');
+            const resetBtn = document.getElementById('helixResetBtn');
+            const LABEL = 'Add Helix Page & Download ZIP';
+
+            function showList(input, infoId, countId, listId) {
+                const files = Array.from(input.files || []);
+                document.getElementById(infoId).classList.toggle('hidden', files.length === 0);
+                document.getElementById(countId).textContent = files.length;
+                document.getElementById(listId).innerHTML = files.map(renderFileItem).join('');
+            }
+
+            docsZone.addEventListener('click', () => docsInput.click());
+            mdZone.addEventListener('click', () => mdInput.click());
+            docsInput.addEventListener('change', () => showList(docsInput, 'helixDocsInfo', 'helixDocsCount', 'helixDocsList'));
+            mdInput.addEventListener('change', () => showList(mdInput, 'helixMdInfo', 'helixMdCount', 'helixMdList'));
+
+            resetBtn.addEventListener('click', () => {
+                docsInput.value = '';
+                mdInput.value = '';
+                courseInput.value = '';
+                showList(docsInput, 'helixDocsInfo', 'helixDocsCount', 'helixDocsList');
+                showList(mdInput, 'helixMdInfo', 'helixMdCount', 'helixMdList');
+                showNotification('Helix section reset', 'success');
+            });
+
+            btn.addEventListener('click', async () => {
+                const docs = Array.from(docsInput.files || []);
+                if (docs.length === 0) { showNotification('Please upload one or more lab .docx files', 'error'); return; }
+
+                btn.disabled = true;
+                status.textContent = 'Building Helix pages...';
+                try {
+                    const formData = new FormData();
+                    docs.forEach(f => formData.append('targetFiles', f));
+                    Array.from(mdInput.files || []).forEach(f => formData.append('mdFiles', f));
+                    formData.append('courseName', courseInput.value.trim());
+
+                    const resp = await fetch('/api/helix_feature', { method: 'POST', body: formData });
+                    if (!resp.ok) {
+                        const err = await resp.json().catch(() => ({}));
+                        throw new Error(err.error || 'Helix page failed');
+                    }
+                    const blob = await resp.blob();
+                    const url = window.URL.createObjectURL(blob);
+                    const a = document.createElement('a');
+                    a.href = url;
+                    a.download = 'helix_feature_pages.zip';
+                    document.body.appendChild(a);
+                    a.click();
+                    window.URL.revokeObjectURL(url);
+                    a.remove();
+                    showNotification('Helix feature pages downloaded!', 'success');
+                } catch (err) {
+                    console.error(err);
+                    showNotification('Error: ' + err.message, 'error');
+                } finally {
+                    status.textContent = LABEL;
+                    btn.disabled = false;
+                }
+            });
+        })();
     </script>
 </body>
 

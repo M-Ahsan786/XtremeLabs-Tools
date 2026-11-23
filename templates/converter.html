@@ -480,6 +480,12 @@
                                 <input type="checkbox" id="addLogo" class="mr-3 w-4 h-4">
                                 <span>Add XtremeLabs logo in footer</span>
                             </label>
+                            <label class="flex items-center text-blue-200">
+                                <input type="checkbox" id="addHelix" class="mr-3 w-4 h-4">
+                                <span>Add Helix by XtremeLabs branding (feature page + header)</span>
+                            </label>
+                            <input type="text" id="helixCourse" placeholder="Course for the Helix page (optional, e.g. CompTIA Server+)"
+                                class="w-full rounded-lg px-3 py-2 text-sm bg-slate-900/60 border border-blue-400/30 text-white placeholder-blue-400/50 focus:outline-none focus:border-blue-400">
                         </div>
                     </div>
                     <!-- Preview Section with Glass Border -->
@@ -726,6 +732,7 @@
         const addPageBorderCheckbox = document.getElementById('addPageBorder');
         const addPageNumbersCheckbox = document.getElementById('addPageNumbers');
         const addLogoCheckbox = document.getElementById('addLogo');
+        const addHelixCheckbox = document.getElementById('addHelix');
         const fileSelector = document.getElementById('fileSelector');
         const fileSelectContainer = document.getElementById('fileSelectContainer');
 
@@ -923,6 +930,8 @@
                     formData.append('addPageBorder', addPageBorderCheckbox.checked);
                     formData.append('addPageNumbers', addPageNumbersCheckbox.checked);
                     formData.append('addLogo', addLogoCheckbox.checked);
+                    formData.append('addHelix', addHelixCheckbox.checked);
+                    formData.append('helixCourse', document.getElementById('helixCourse').value.trim());
 
                     const response = await fetch('/api/convert', {
                         method: 'POST',
@@ -974,6 +983,8 @@
             addPageBorderCheckbox.checked = false;
             addPageNumbersCheckbox.checked = false;
             addLogoCheckbox.checked = false;
+            addHelixCheckbox.checked = false;
+            document.getElementById('helixCourse').value = '';
             updateFilesList();
             updateFileSelector();
             preview.innerHTML = '<div class="text-center text-gray-400 py-20"><p>👆 Upload markdown file to see Word preview</p><p class="text-xs mt-2">Shows exact formatting from converted document</p></div>';

@@ -5,6 +5,7 @@ Single integrated tool with beautiful UI and Python backend
 
 from flask import Flask, render_template, request, send_file, jsonify
 import os
+import re
 import sys
 import tempfile
 import logging
@@ -61,6 +62,8 @@ def convert():
         add_page_border = request.form.get('addPageBorder', 'true').lower() == 'true'
         add_page_numbers = request.form.get('addPageNumbers', 'true').lower() == 'true'
         add_logo = request.form.get('addLogo', 'false').lower() == 'true'
+        add_helix = request.form.get('addHelix', 'false').lower() == 'true'
+        helix_course = request.form.get('helixCourse', '').strip()
         filename = request.form.get('filename', 'document.md')
 
         if not markdown_content.strip():
@@ -69,7 +72,7 @@ def convert():
         if MarkdownConverter is None:
             return jsonify({'error': 'Converter module not found'}), 500
 
-        logger.info(f"Converting: {filename} (images: {include_images}, watermark: {add_watermark}, borders: {add_page_border}, page_nums: {add_page_numbers}, logo: {add_logo})")
+        logger.info(f"Converting: {filename} (images: {include_images}, watermark: {add_watermark}, borders: {add_page_border}, page_nums: {add_page_numbers}, logo: {add_logo}, helix: {add_helix})")
 
         # Create temporary markdown file
         with tempfile.NamedTemporaryFile(mode='w', suffix='.md', delete=False, encoding='utf-8') as temp_md:
@@ -89,7 +92,10 @@ def convert():
                 add_page_numbers=add_page_numbers,
                 add_page_border=add_page_border,
                 add_watermark=add_watermark,
-                add_logo=add_logo
+                add_logo=add_logo,
+                add_helix=add_helix,
+                helix_title=filename,
+                helix_course=helix_course
             )
             success = converter.convert()
 
@@ -308,6 +314,99 @@ def merge_feature():
     except Exception as e:
         logger.error(f"Merge feature error: {e}")
         return jsonify({'error': f'Merge failed: {str(e)}'}), 500
+
+def _stem_key(filename):
+    """File name -> matching key, so 'Lab 8.2.2.md' pairs with 'Lab 8.2.2_updated.docx'."""
+    root = os.path.splitext(os.path.basename(filename or ''))[0]
+    root = re.sub(r'[_\s]+updated$', '', root, flags=re.I)
+    return re.sub(r'[\s_\-]+', ' ', root).strip().lower()
+
+
+@app.route('/api/helix_feature', methods=['POST'])
+def helix_feature():
+    """Add a Helix by XtremeLabs lab feature page in front of Word lab documents.
+    Request:
+      - targetFiles: one or more .docx lab documents (required)
+      - mdFiles: the labs' .md files (optional; matched to a .docx by file name).
+                 Without a matching .md, the details are read from the .docx itself.
+      - courseName: optional course name; detected from the lab when empty
+    Returns a zip with '<name>_updated.docx' for each document.
+    """
+    try:
+        from helix_brand import (insert_helix_cover, lab_info_from_docx, lab_info_from_markdown, has_helix_cover,
+                                 apply_helix_header_footer)
+
+        target_files = request.files.getlist('targetFiles')
+        if not target_files:
+            return jsonify({'error': 'No Word documents uploaded'}), 400
+        course = request.form.get('courseName', '').strip()
+
+        md_by_key = {}
+        for md in request.files.getlist('mdFiles'):
+            try:
+                md_by_key[_stem_key(md.filename)] = (md.filename, md.read().decode('utf-8-sig', errors='replace'))
+            except Exception as e:
+                logger.warning(f"Could not read {md.filename}: {e}")
+
+        mem_zip = BytesIO()
+        with zipfile.ZipFile(mem_zip, mode='w', compression=zipfile.ZIP_DEFLATED) as z:
+            # pass 1: read every lab
+            items = []
+            for uploaded in target_files:
+                original_name = uploaded.filename or 'document.docx'
+                name_root, _ = os.path.splitext(os.path.basename(original_name))
+                name_root = re.sub(r'_updated$', '', name_root, flags=re.I)  # no "_updated_updated"
+                try:
+                    doc = Document(BytesIO(uploaded.read()))
+                    if has_helix_cover(doc):
+                        z.writestr(f"NOTE_{name_root}.txt", "This document already has a Helix feature page; it was left unchanged.")
+                        out = BytesIO()
+                        doc.save(out)
+                        z.writestr(f"{name_root}_updated.docx", out.getvalue())
+                        continue
+                    match = md_by_key.get(_stem_key(original_name))
+                    if match:
+                        info = lab_info_from_markdown(match[1], match[0], course)
+                    else:
+                        info = lab_info_from_docx(doc, original_name, course)
+                    items.append((original_name, name_root, doc, info))
+                except Exception as e:
+                    import traceback
+                    error_msg = f"Failed to read {original_name}:\n{e}\n{traceback.format_exc()}"
+                    logger.error(error_msg)
+                    z.writestr(f"ERROR_{name_root}.txt", error_msg)
+
+            # labs of one course often name it in only one file: if the batch
+            # names exactly one course, use it for the labs that do not
+            if not course:
+                found = {info['course'] for *_, info in items if info['course']}
+                if len(found) == 1:
+                    batch_course = found.pop()
+                    for *_, info in items:
+                        info['course'] = info['course'] or batch_course
+
+            # pass 2: add the Helix page
+            for original_name, name_root, doc, info in items:
+                try:
+                    logger.info(f"Helix page for {original_name}: {info}")
+                    apply_helix_header_footer(doc, info)      # header/footer on the lab pages
+                    merged = insert_helix_cover(doc, info)
+                    out = BytesIO()
+                    merged.save(out)
+                    z.writestr(f"{name_root}_updated.docx", out.getvalue())
+                except Exception as e:
+                    import traceback
+                    error_msg = f"Failed to add Helix page to {original_name}:\n{e}\n{traceback.format_exc()}"
+                    logger.error(error_msg)
+                    z.writestr(f"ERROR_{name_root}.txt", error_msg)
+
+        mem_zip.seek(0)
+        return send_file(mem_zip, mimetype='application/zip', as_attachment=True,
+                         download_name='helix_feature_pages.zip')
+    except Exception as e:
+        logger.error(f"Helix feature error: {e}")
+        return jsonify({'error': f'Helix feature page failed: {str(e)}'}), 500
+
 
 def _convert_single_file(markdown_content, filename, include_images):
     """Helper function to convert a single file"""
