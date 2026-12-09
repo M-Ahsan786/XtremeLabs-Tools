@@ -192,6 +192,12 @@ class MarkdownConverter:
                     self.add_callout('tip', text, extra)
                     continue
 
+                if '**Result:**' in trimmed:
+                    text = trimmed.replace('**Result:**', '').strip()
+                    extra, i = self._callout_continuation(lines, i)
+                    self.add_callout('result', text, extra)
+                    continue
+
                 if '**Important:**' in trimmed:
                     text = trimmed.replace('**Important:**', '').strip()
                     extra, i = self._callout_continuation(lines, i)
@@ -379,7 +385,7 @@ class MarkdownConverter:
         pBdr.append(left)
         pPr.append(pBdr)
 
-    _CALLOUT_LABEL_RE = re.compile(r'\*\*(Note|Tip|Important|Caution|Congratulations|Question|Answer):\*\*')
+    _CALLOUT_LABEL_RE = re.compile(r'\*\*(Note|Tip|Result|Important|Caution|Congratulations|Question|Answer):\*\*')
     _BR_AT_END_RE = re.compile(r'</?br\s*/?>\s*$', re.IGNORECASE)
 
     def _callout_continuation(self, lines, i):
@@ -417,6 +423,7 @@ class MarkdownConverter:
         callout_config = {
             'note': {'color': RGBColor(37, 99, 235), 'bg': 'eff6ff', 'label': 'Note'},  # Blue
             'tip': {'color': RGBColor(22, 163, 74), 'bg': 'f0fdf4', 'label': 'Tip'},  # Green
+            'result': {'color': RGBColor(22, 163, 74), 'bg': 'f0fdf4', 'label': 'Result'},  # Green (same as Tip)
             'important': {'color': RGBColor(220, 38, 38), 'bg': 'fef2f2', 'label': 'Important'},  # Red
             'caution': {'color': RGBColor(202, 138, 4), 'bg': 'fefce8', 'label': 'Caution'},  # Yellow
             'congratulations': {'color': RGBColor(147, 51, 234), 'bg': 'faf5ff', 'label': 'Congratulations'},  # Purple
