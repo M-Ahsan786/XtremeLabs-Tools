@@ -1,0 +1,521 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Report Generator - Lab Document</title>
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap"
+        rel="stylesheet">
+    <style>
+        * {
+            font-family: 'Inter', sans-serif;
+        }
+
+        @keyframes float {
+
+            0%,
+            100% {
+                transform: translateY(0px) rotate(0deg);
+            }
+
+            50% {
+                transform: translateY(-20px) rotate(2deg);
+            }
+        }
+
+        @keyframes slide-up {
+            from {
+                opacity: 0;
+                transform: translateY(40px);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        @keyframes gradient-shift {
+            0% {
+                background-position: 0% 50%;
+            }
+
+            50% {
+                background-position: 100% 50%;
+            }
+
+            100% {
+                background-position: 0% 50%;
+            }
+        }
+
+        .animate-float {
+            animation: float 6s ease-in-out infinite;
+        }
+
+        .animate-slide-up {
+            animation: slide-up 0.6s ease-out forwards;
+            opacity: 0;
+        }
+
+        .gradient-bg {
+            background: linear-gradient(-45deg, #0c1929, #1a365d, #0f172a, #1e3a5f);
+            background-size: 400% 400%;
+            animation: gradient-shift 15s ease infinite;
+        }
+
+        .glass-card {
+            background: rgba(255, 255, 255, 0.03);
+            backdrop-filter: blur(20px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .glass-card:hover {
+            background: rgba(255, 255, 255, 0.05);
+            transform: translateY(-2px);
+        }
+
+        .gradient-text {
+            background: linear-gradient(135deg, #3b82f6, #06b6d4);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        .button-primary {
+            background: linear-gradient(135deg, #3b82f6, #1d4ed8);
+            transition: all 0.3s ease;
+            border: none;
+            cursor: pointer;
+        }
+
+        .button-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 30px rgba(59, 130, 246, 0.4);
+        }
+
+        .button-primary:active {
+            transform: translateY(0);
+        }
+
+        .upload-zone {
+            border: 2px dashed rgba(59, 130, 246, 0.3);
+            border-radius: 12px;
+            transition: all 0.3s ease;
+        }
+
+        .upload-zone.dragover {
+            border-color: #3b82f6;
+            background: rgba(59, 130, 246, 0.1);
+            transform: scale(1.01);
+        }
+
+        .floating-orb {
+            position: fixed;
+            border-radius: 50%;
+            filter: blur(60px);
+            opacity: 0.15;
+            pointer-events: none;
+        }
+
+        .orb-1 {
+            width: 300px;
+            height: 300px;
+            background: #3b82f6;
+            top: -100px;
+            left: -100px;
+            animation: float 15s ease-in-out infinite;
+        }
+
+        .orb-2 {
+            width: 250px;
+            height: 250px;
+            background: #06b6d4;
+            bottom: -50px;
+            right: -50px;
+            animation: float 15s ease-in-out infinite 5s;
+        }
+
+        .orb-3 {
+            width: 200px;
+            height: 200px;
+            background: #ec4899;
+            top: 50%;
+            left: 10%;
+            animation: float 15s ease-in-out infinite 10s;
+        }
+
+        .notification {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            background: rgba(0, 0, 0, 0.8);
+            color: #fff;
+            padding: 15px 20px;
+            border-radius: 8px;
+            z-index: 9999;
+            animation: slide-up 0.3s ease-out;
+            border-left: 4px solid #3b82f6;
+            backdrop-filter: blur(10px);
+        }
+
+        .notification.error {
+            border-left-color: #ef4444;
+            background: rgba(239, 68, 68, 0.1);
+        }
+
+        .notification.success {
+            border-left-color: #10b981;
+            background: rgba(16, 185, 129, 0.1);
+        }
+
+        .file-item {
+            background: linear-gradient(135deg, rgba(59, 130, 246, 0.1), rgba(6, 182, 212, 0.1));
+            border: 1px solid rgba(59, 130, 246, 0.2);
+            border-radius: 8px;
+            padding: 12px;
+            margin: 8px 0;
+        }
+
+        .hidden {
+            display: none !important;
+        }
+
+        /* Modern Back Button styling */
+        .btn-modern-back {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 10px 20px;
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 30px;
+            color: #93c5fd;
+            font-weight: 500;
+            text-decoration: none;
+            transition: all 0.3s ease;
+            backdrop-filter: blur(10px);
+        }
+
+        .btn-modern-back:hover {
+            background: rgba(255, 255, 255, 0.1);
+            color: #ffffff;
+            transform: translateY(-2px);
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.2);
+            border-color: rgba(147, 197, 253, 0.4);
+        }
+
+        .btn-modern-back svg {
+            transition: transform 0.3s ease;
+        }
+
+        .btn-modern-back:hover svg {
+            transform: translateX(-3px);
+        }
+
+        html {
+            background: #070d1a;
+        }
+    </style>
+</head>
+
+<body class="gradient-bg min-h-screen overflow-x-hidden p-6">
+    <div class="floating-orb orb-1"></div>
+    <div class="floating-orb orb-2"></div>
+    <div class="floating-orb orb-3"></div>
+
+    <div class="relative z-10 max-w-5xl mx-auto flex flex-col justify-center min-h-[90vh]">
+        <!-- Header -->
+        <header class="text-center text-white mb-10 animate-slide-up" style="animation-delay: 0s">
+            <h1 class="text-5xl font-bold mb-3"> <span class="gradient-text">Report Generator</span></h1>
+            <p class="text-xl text-blue-200">Compare and Analyze Module Updates</p>
+            <p class="text-sm text-blue-300 mt-2">Outputs a comprehensive Word document with changes and summary</p>
+            <div class="mt-6 flex justify-center">
+                <a href="/" class="btn-modern-back">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M10 19l-7-7m0 0l7-7m-7 7h18"></path>
+                    </svg>
+                    Back to Main Menu
+                </a>
+            </div>
+        </header>
+
+        <main class="glass-card rounded-2xl p-8 animate-slide-up" style="animation-delay: 0.1s">
+            <div class="grid md:grid-cols-2 gap-8">
+                <!-- 1) Upload Old Version -->
+                <div
+                    class="flex flex-col h-full rounded-xl p-5 border border-blue-400/30 bg-blue-500/5 backdrop-blur-sm">
+                    <h3 class="text-xl font-semibold text-white mb-3">1) Old Version Word File</h3>
+                    <p class="text-blue-300 text-sm mb-4">Upload the original document before updates.</p>
+
+                    <div class="upload-zone p-6 text-center flex flex-col items-center justify-center cursor-pointer rounded-lg mb-4"
+                        id="oldUploadZone">
+                        <div class="text-5xl mb-2">📄</div>
+                        <p class="text-blue-200 font-medium">Click to select Old File</p>
+                        <p class="text-blue-400 text-xs mt-1">.docx only</p>
+                        <input type="file" id="oldFileInput" accept=".docx" class="hidden" />
+                    </div>
+                    <!-- Old file info -->
+                    <div id="oldFileInfo" class="hidden mt-2">
+                        <p class="text-blue-300 text-xs font-semibold mb-1">Selected File:</p>
+                        <div id="oldFileList" class="space-y-2 max-h-32 overflow-y-auto"></div>
+                    </div>
+                </div>
+
+                <!-- 2) Upload New Version -->
+                <div
+                    class="flex flex-col h-full rounded-xl p-5 border border-blue-400/30 bg-blue-500/5 backdrop-blur-sm">
+                    <h3 class="text-xl font-semibold text-white mb-3">2) Updated Module Word File</h3>
+                    <p class="text-blue-300 text-sm mb-4">Upload the customized/updated document.</p>
+
+                    <div class="upload-zone p-6 text-center flex flex-col items-center justify-center cursor-pointer rounded-lg mb-4"
+                        id="newUploadZone">
+                        <div class="text-5xl mb-2">📝</div>
+                        <p class="text-blue-200 font-medium">Click to select Updated File</p>
+                        <p class="text-blue-400 text-xs mt-1">.docx only</p>
+                        <input type="file" id="newFileInput" accept=".docx" class="hidden" />
+                    </div>
+                    <!-- New file info -->
+                    <div id="newFileInfo" class="hidden mt-2">
+                        <p class="text-blue-300 text-xs font-semibold mb-1">Selected File:</p>
+                        <div id="newFileList" class="space-y-2 max-h-32 overflow-y-auto"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Configuration -->
+            <div class="mt-8 p-5 border border-blue-400/30 bg-blue-500/5 rounded-xl backdrop-blur-sm">
+                <h3 class="text-xl font-semibold text-white mb-3">3) Report Settings</h3>
+                <div class="flex flex-col md:flex-row gap-4 items-start md:items-center">
+                    <label class="text-blue-200 text-sm w-full md:w-auto">Tester Name:</label>
+                    <input type="text" id="testerName" placeholder="Enter Tester Name"
+                        class="bg-blue-900/40 border border-blue-500/30 text-white rounded-lg px-4 py-2 w-full md:w-64 focus:outline-none focus:border-blue-400 focus:ring-1 focus:ring-blue-400 transition-all placeholder-blue-300/50" />
+                </div>
+            </div>
+
+            <!-- Action Buttons -->
+            <div class="mt-8 flex gap-4">
+                <button id="generateBtn"
+                    class="button-primary flex-1 text-white font-semibold py-3 px-6 rounded-lg disabled:opacity-50 disabled:cursor-not-allowed">
+                    <span id="generateStatus">Generate Report</span>
+                </button>
+                <button id="resetBtn"
+                    class="px-6 py-3 rounded-lg border border-red-400/50 text-red-300 hover:bg-red-500/10 hover:border-red-400 transition font-semibold">
+                    Reset Session
+                </button>
+            </div>
+        </main>
+
+        <!-- Footer -->
+        <footer class="relative z-10 mt-10 border-t border-blue-500/20 py-6">
+            <div class="w-full max-w-6xl mx-auto px-4">
+                <div class="grid md:grid-cols-3 gap-4 items-center animate-slide-up" style="animation-delay: 0.4s">
+                    <!-- Developer Info -->
+                    <div class="text-center md:text-left flex flex-col items-center md:items-start">
+                        <div class="flex items-center gap-3 mb-1">
+                            <img src="/static/mypic.jpg" alt="Developer"
+                                class="w-10 h-10 rounded-full border-2 border-blue-400 object-cover">
+                            <div>
+                                <h4 class="text-sm font-semibold text-white">Developed By</h4>
+                                <p class="text-blue-300 text-sm">Hafiz Muhammad Ahsan</p>
+                            </div>
+                        </div>
+                        <p class="text-blue-400 text-xs">Lab Document Converter Tool</p>
+                    </div>
+
+                    <!-- Contact -->
+                    <div class="text-center flex flex-col items-center gap-2">
+                        <h4 class="text-sm font-semibold text-white">Contact Us</h4>
+
+                        <!-- Emails Row -->
+                        <div class="flex flex-row flex-wrap justify-center gap-2">
+
+                            <!-- Info Email -->
+                            <a href="mailto:info@xtremelabs.io" target="_blank"
+                                class="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-green-500/20 hover:bg-green-500/40 text-green-300 transition-all duration-300 hover:scale-105 text-[0.75rem] font-medium">
+                                <svg style="width: 15px; height: 15px; flex-shrink: 0;" fill="none"
+                                    stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                        d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
+                                </svg>
+                                Info
+                            </a>
+
+                            <!-- Sales Email -->
+                            <a href="mailto:sales@xtremelabs.io" target="_blank"
+                                class="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-green-500/20 hover:bg-green-500/40 text-green-300 transition-all duration-300 hover:scale-105 text-[0.75rem] font-medium">
+                                <svg style="width: 15px; height: 15px; flex-shrink: 0;" fill="none"
+                                    stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                        d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
+                                </svg>
+                                Sales
+                            </a>
+
+                            <!-- Support Email -->
+                            <a href="mailto:support@xtremelabs.io" target="_blank"
+                                class="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-green-500/20 hover:bg-green-500/40 text-green-300 transition-all duration-300 hover:scale-105 text-[0.75rem] font-medium">
+                                <svg style="width: 15px; height: 15px; flex-shrink: 0;" fill="none"
+                                    stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                        d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
+                                </svg>
+                                Support
+                            </a>
+
+                        </div>
+
+                        <!-- Marketplace -->
+                        <a href="https://www.xtremelabs.io/" target="_blank"
+                            class="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-indigo-500/10 hover:bg-indigo-500/25 border border-indigo-500/15 text-indigo-400 transition-all duration-300 hover:scale-105 text-[0.75rem] font-medium">
+                            <svg style="width: 15px; height: 15px; flex-shrink: 0;" fill="none" stroke="currentColor"
+                                viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                    d="M21 12a9 9 0 01-9 9m9-9a9 9 0 00-9-9m9 9H3m9 9a9 9 0 01-9-9m9 9c1.657 0 3-4.03 3-9s-1.343-9-3-9m0 18c-1.657 0-3-4.03-3-9s1.343-9 3-9m-9 9a9 9 0 019-9" />
+                            </svg>
+                            XtremeLabs Marketplace
+                        </a>
+                    </div>
+
+                    <!-- Footer Note -->
+                    <div class="text-center md:text-right">
+                        <p class="text-blue-300 text-xs">🚀 Modern Web Application - v.1</p>
+                        <p class="text-slate-500 text-xs mt-1">© 2026 Report Generator</p>
+                    </div>
+                </div>
+            </div>
+        </footer>
+    </div>
+
+    <script>
+        function showNotification(message, type = 'success') {
+            const n = document.createElement('div');
+            n.className = 'notification ' + type;
+            n.textContent = message;
+            document.body.appendChild(n);
+            setTimeout(() => n.remove(), 4000);
+        }
+
+        const oldUploadZone = document.getElementById('oldUploadZone');
+        const oldFileInput = document.getElementById('oldFileInput');
+        const oldFileInfo = document.getElementById('oldFileInfo');
+        const oldFileList = document.getElementById('oldFileList');
+
+        const newUploadZone = document.getElementById('newUploadZone');
+        const newFileInput = document.getElementById('newFileInput');
+        const newFileInfo = document.getElementById('newFileInfo');
+        const newFileList = document.getElementById('newFileList');
+
+        const testerNameInput = document.getElementById('testerName');
+        const generateBtn = document.getElementById('generateBtn');
+        const generateStatus = document.getElementById('generateStatus');
+        const resetBtn = document.getElementById('resetBtn');
+
+        function formatBytes(bytes) {
+            return bytes < 1024 ? bytes + ' B' : (bytes / 1024).toFixed(1) + ' KB';
+        }
+
+        function renderFileItem(file) {
+            return `<div class="flex items-center justify-between bg-blue-500/10 border border-blue-400/20 rounded-lg px-3 py-2">
+                <div class="flex items-center gap-2 overflow-hidden">
+                    <span class="text-blue-300 text-lg">📄</span>
+                    <span class="text-blue-100 text-xs truncate font-medium">${file.name}</span>
+                </div>
+                <span class="text-blue-400 text-xs ml-2 flex-shrink-0">${formatBytes(file.size)}</span>
+            </div>`;
+        }
+
+        // Old File Handlers
+        oldUploadZone.addEventListener('click', () => oldFileInput.click());
+        oldFileInput.addEventListener('change', (e) => {
+            if (e.target.files.length > 0) {
+                const file = e.target.files[0];
+                oldFileList.innerHTML = renderFileItem(file);
+                oldFileInfo.classList.remove('hidden');
+                oldUploadZone.classList.add('bg-blue-500/10', 'border-blue-400');
+            }
+        });
+
+        // New File Handlers
+        newUploadZone.addEventListener('click', () => newFileInput.click());
+        newFileInput.addEventListener('change', (e) => {
+            if (e.target.files.length > 0) {
+                const file = e.target.files[0];
+                newFileList.innerHTML = renderFileItem(file);
+                newFileInfo.classList.remove('hidden');
+                newUploadZone.classList.add('bg-blue-500/10', 'border-blue-400');
+            }
+        });
+
+        // Reset Handler
+        resetBtn.addEventListener('click', () => {
+            oldFileInput.value = '';
+            newFileInput.value = '';
+            testerNameInput.value = '';
+            oldFileList.innerHTML = '';
+            newFileList.innerHTML = '';
+            oldFileInfo.classList.add('hidden');
+            newFileInfo.classList.add('hidden');
+            oldUploadZone.classList.remove('bg-blue-500/10', 'border-blue-400');
+            newUploadZone.classList.remove('bg-blue-500/10', 'border-blue-400');
+            showNotification('Session and files reset successfully', 'success');
+        });
+
+        // Generate Handler
+        generateBtn.addEventListener('click', async () => {
+            const oldFile = oldFileInput.files[0];
+            const newFile = newFileInput.files[0];
+            const testerName = testerNameInput.value.trim();
+
+            if (!oldFile) { showNotification('Please upload the Old Version .docx file', 'error'); return; }
+            if (!newFile) { showNotification('Please upload the Updated Module .docx file', 'error'); return; }
+
+            generateStatus.textContent = 'Uploading files...';
+            generateBtn.disabled = true;
+
+            try {
+                const formData = new FormData();
+                formData.append('oldFile', oldFile);
+                formData.append('newFile', newFile);
+                formData.append('testerName', testerName);
+
+                generateStatus.textContent = 'Comparing documents...';
+
+                const resp = await fetch('/api/generate_report', { method: 'POST', body: formData });
+                if (!resp.ok) {
+                    const err = await resp.json().catch(() => ({}));
+                    throw new Error(err.error || 'Report generation failed');
+                }
+
+                generateStatus.textContent = 'Downloading Report...';
+
+                const blob = await resp.blob();
+                const url = window.URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = 'Comparison_Report.docx';
+                document.body.appendChild(a);
+                a.click();
+                window.URL.revokeObjectURL(url);
+                a.remove();
+
+                generateStatus.textContent = 'Generate Report';
+                showNotification('Report downloaded successfully!', 'success');
+            } catch (err) {
+                console.error(err);
+                generateStatus.textContent = 'Generate Report';
+                showNotification('Error: ' + err.message, 'error');
+            } finally {
+                generateBtn.disabled = false;
+            }
+        });
+    </script>
+</body>
+
+</html>

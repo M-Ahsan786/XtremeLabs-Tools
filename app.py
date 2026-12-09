@@ -51,6 +51,11 @@ def feature_merger_page():
     """Serve the Feature Page Merger standalone page"""
     return render_template('feature_merger.html')
 
+@app.route('/report-generator')
+def report_generator_page():
+    """Serve the Report Generator standalone page"""
+    return render_template('report_generator.html')
+
 @app.route('/api/convert', methods=['POST'])
 def convert():
     """Convert markdown to Word document"""
@@ -493,6 +498,66 @@ def batch_convert():
     except Exception as e:
         logger.error(f"Batch request error: {str(e)}")
         return jsonify({'error': f'Batch conversion error: {str(e)}'}), 500
+
+@app.route('/api/generate_report', methods=['POST'])
+def generate_report():
+    """Generate comparison report from two Word documents"""
+    try:
+        if 'oldFile' not in request.files or 'newFile' not in request.files:
+            return jsonify({'error': 'Both old and new files are required'}), 400
+
+        old_file = request.files['oldFile']
+        new_file = request.files['newFile']
+        tester_name = request.form.get('testerName', '')
+
+        if not old_file.filename or not new_file.filename:
+            return jsonify({'error': 'Invalid files provided'}), 400
+
+        from report_generator import ReportGenerator
+
+        # Save uploaded files to temp
+        with tempfile.NamedTemporaryFile(delete=False, suffix='.docx') as f_old:
+            old_path = f_old.name
+            old_file.save(old_path)
+            
+        with tempfile.NamedTemporaryFile(delete=False, suffix='.docx') as f_new:
+            new_path = f_new.name
+            new_file.save(new_path)
+
+        output_path = tempfile.mktemp(suffix='.docx')
+
+        try:
+            generator = ReportGenerator(old_path, new_path, output_path, tester_name)
+            success = generator.generate_report()
+
+            if not success:
+                return jsonify({'error': 'Report generation failed'}), 500
+
+            with open(output_path, 'rb') as f:
+                file_data = f.read()
+
+            logger.info(f"✓ Report generated successfully ({len(file_data)} bytes)")
+
+            return send_file(
+                BytesIO(file_data),
+                mimetype='application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+                as_attachment=True,
+                download_name='Comparison_Report.docx'
+            )
+        finally:
+            # Cleanup temp files
+            for p in [old_path, new_path, output_path]:
+                if os.path.exists(p):
+                    try:
+                        os.unlink(p)
+                    except:
+                        pass
+
+    except Exception as e:
+        logger.error(f"Report API error: {e}")
+        import traceback
+        traceback.print_exc()
+        return jsonify({'error': f'Report generation error: {str(e)}'}), 500
 
 # Error handlers
 @app.errorhandler(404)
