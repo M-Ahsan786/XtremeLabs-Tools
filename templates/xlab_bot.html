@@ -191,17 +191,16 @@
             <div class="rounded-xl p-6 border border-blue-400/30 bg-blue-500/5 text-center">
                 <h3 class="text-xl font-semibold text-white mb-2">Download the installer</h3>
                 <p class="text-blue-300 text-sm mb-5">Windows 10 or 11 &middot; needs Google Chrome</p>
-                <!-- Works without JavaScript: the link opens the latest release page.
-                     The script below points it straight at the newest installer. -->
-                <a id="downloadBtn" href="https://github.com/M-Ahsan786/xlab-bot-releases/releases/latest"
+                <!-- The link goes to this site; /xlab-bot/download redirects to the newest installer. -->
+                <a id="downloadBtn" href="/xlab-bot/download" rel="nofollow"
                     class="button-primary inline-flex items-center gap-2 text-white font-semibold py-3 px-8 rounded-lg">
                     <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                             d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
                     </svg>
-                    <span id="downloadLabel">Download Xlab Bot</span>
+                    <span id="downloadLabel">Download Xlab Bot{% if release %} {{ release.version }}{% endif %}</span>
                 </a>
-                <p id="downloadMeta" class="text-slate-400 text-xs mt-3">Latest version from GitHub Releases</p>
+                <p id="downloadMeta" class="text-slate-400 text-xs mt-3">{% if release %}{{ release.name }} &middot; {{ release.size_mb }} MB{% if release.date %} &middot; released {{ release.date }}{% endif %}{% else %}Latest version{% endif %}</p>
             </div>
 
             <div class="grid md:grid-cols-2 gap-8 mt-8">
@@ -290,29 +289,6 @@
         </footer>
     </div>
 
-    <script>
-        // Point the button straight at the newest installer in the latest release.
-        // If GitHub cannot be reached the button keeps its release-page link.
-        (function () {
-            var btn = document.getElementById('downloadBtn');
-            var label = document.getElementById('downloadLabel');
-            var meta = document.getElementById('downloadMeta');
-            fetch('https://api.github.com/repos/M-Ahsan786/xlab-bot-releases/releases/latest')
-                .then(function (r) { return r.ok ? r.json() : null; })
-                .then(function (rel) {
-                    if (!rel || !rel.assets) return;
-                    var exe = rel.assets.find(function (a) { return /^XlabBot-Setup-.*\.exe$/i.test(a.name); });
-                    if (!exe) return;
-                    btn.href = exe.browser_download_url;
-                    var version = (rel.tag_name || '').replace(/^v/, '');
-                    label.textContent = 'Download Xlab Bot' + (version ? ' ' + version : '');
-                    var mb = (exe.size / (1024 * 1024)).toFixed(1);
-                    var date = rel.published_at ? new Date(rel.published_at).toLocaleDateString() : '';
-                    meta.textContent = exe.name + ' · ' + mb + ' MB' + (date ? ' · released ' + date : '');
-                })
-                .catch(function () { });
-        })();
-    </script>
 </body>
 
 </html>

@@ -56,10 +56,57 @@ def report_generator_page():
     """Serve the Report Generator standalone page"""
     return render_template('report_generator.html')
 
+# ---- Xlab Bot download ----
+# The installer lives in a GitHub release. The page links to /xlab-bot/download on
+# this site, which redirects to the newest installer, so the GitHub address is not
+# shown on hover or in the page source.
+_XLAB_RELEASES_API = 'https://api.github.com/repos/M-Ahsan786/xlab-bot-releases/releases/latest'
+_XLAB_RELEASES_PAGE = 'https://github.com/M-Ahsan786/xlab-bot-releases/releases/latest'
+_xlab_cache = {'checked': 0.0, 'info': None}
+
+
+def _xlab_latest():
+    """Newest installer as {'version', 'name', 'size_mb', 'date', 'url'}, or None.
+    Asked of GitHub at most every 10 minutes (every minute while it fails)."""
+    import time
+    now = time.time()
+    wait = 600 if _xlab_cache['info'] else 60
+    if now - _xlab_cache['checked'] < wait:
+        return _xlab_cache['info']
+    _xlab_cache['checked'] = now
+    try:
+        import requests
+        resp = requests.get(_XLAB_RELEASES_API, timeout=8,
+                            headers={'Accept': 'application/vnd.github+json', 'User-Agent': 'XtremeLabs-Tools'})
+        resp.raise_for_status()
+        rel = resp.json()
+        exe = next((a for a in rel.get('assets', [])
+                    if re.match(r'^XlabBot-Setup-.*\.exe$', a.get('name', ''), re.IGNORECASE)), None)
+        if exe:
+            _xlab_cache['info'] = {
+                'version': (rel.get('tag_name') or '').lstrip('v'),
+                'name': exe['name'],
+                'size_mb': f"{exe.get('size', 0) / (1024 * 1024):.1f}",
+                'date': (rel.get('published_at') or '')[:10],
+                'url': exe['browser_download_url'],
+            }
+    except Exception as e:
+        logger.warning(f"Xlab Bot release lookup failed: {e}")
+    return _xlab_cache['info']
+
+
 @app.route('/xlab-bot')
 def xlab_bot_page():
     """Serve the Xlab Bot download page (installer is hosted on GitHub Releases)"""
-    return render_template('xlab_bot.html')
+    return render_template('xlab_bot.html', release=_xlab_latest())
+
+
+@app.route('/xlab-bot/download')
+def xlab_bot_download():
+    """Send the visitor to the newest Xlab Bot installer."""
+    from flask import redirect
+    info = _xlab_latest()
+    return redirect(info['url'] if info else _XLAB_RELEASES_PAGE, code=302)
 
 @app.route('/api/convert', methods=['POST'])
 def convert():
