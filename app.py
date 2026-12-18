@@ -56,6 +56,11 @@ def report_generator_page():
     """Serve the Report Generator standalone page"""
     return render_template('report_generator.html')
 
+@app.route('/xlab-bot')
+def xlab_bot_page():
+    """Serve the Xlab Bot download page (installer is hosted on GitHub Releases)"""
+    return render_template('xlab_bot.html')
+
 @app.route('/api/convert', methods=['POST'])
 def convert():
     """Convert markdown to Word document"""
